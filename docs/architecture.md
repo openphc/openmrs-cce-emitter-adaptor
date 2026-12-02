@@ -74,13 +74,25 @@ The **OpenMRS CCE Emitter Adaptor** polls OpenMRS APIs for resource changes and 
 | Concern | Technology | Version |
 |---------|------------|---------|
 | Language | Java | 21 (LTS) |
-| Framework | Spring Boot | 3.4.x |
-| Build tool | Gradle (Groovy DSL) | 8.x |
-| FHIR library | HAPI FHIR Client | 7.4.0 |
+| Framework | Spring Boot | 4.2.x |
+| Build tool | Gradle (Groovy DSL) | 9.x |
+| FHIR library | HAPI FHIR Client | 9.0.0 |
+| JSON | Jackson 3 | (Spring Boot managed; Jackson 3's own defaults) |
 | HTTP client | Spring `RestTemplate` | (Spring Boot managed) |
 | Scheduling | Spring `@Scheduled` | (Spring Boot managed) |
 | Health & metrics | Spring Boot Actuator + Micrometer + Prometheus | |
-| Testing | JUnit 5, Mockito, WireMock | |
+| Testing | JUnit 6, Mockito, WireMock | |
+
+**JSON rules (Jackson 3's defaults).** The service reads JSON as a tree (`JsonNode`): OpenMRS REST answers, the OAuth2 token answer, the checkpoint file.
+What this means:
+
+- Extra content after the JSON is rejected. Example: `{"results":[]} x` is an error.
+  - An OpenMRS, token answer with extra content can no longer be read. Each caller handles it as it handles any unreadable answer.
+  - A checkpoint file with extra content is treated as empty. The poller starts again from the sliding window.
+- A `null` for a number or true/false field of a Java class is rejected. The service binds no JSON to
+  Java classes, so this does not affect it today.
+- Fields of a Java class are written in A-Z order. The service writes JSON trees and FHIR resources (encoded by HAPI FHIR),
+  so their field order does not change.
 
 ### 4.1 Key Gradle Dependencies
 
@@ -91,7 +103,7 @@ implementation "ca.uhn.hapi.fhir:hapi-fhir-client:${hapiFhirVersion}"
 implementation "ca.uhn.hapi.fhir:hapi-fhir-structures-r4:${hapiFhirVersion}"
 
 // Spring Boot starters
-implementation 'org.springframework.boot:spring-boot-starter-web'
+implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 implementation 'org.springframework.boot:spring-boot-starter-validation'
 implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
